@@ -1,0 +1,528 @@
+SQL SCRIPT/QUERIES
+
+1. DATABASE SCHEMA CREATION 
+
+CREATE DATABASE IF NOT EXISTS STEM_History_Assessment;
+USE STEM_History_Assessment;
+
+-- Create Countries lookup table (3NF normalization)
+CREATE TABLE countries (
+    CountryID INT AUTO_INCREMENT PRIMARY KEY,
+    CountryName VARCHAR(100) NOT NULL UNIQUE
+);
+
+-- Create Fields lookup table (3NF normalization)
+CREATE TABLE fields (
+    FieldID INT AUTO_INCREMENT PRIMARY KEY,
+    FieldName VARCHAR(100) NOT NULL UNIQUE
+);
+
+-- Create Scientists table
+CREATE TABLE scientists (
+    ScientistID INT AUTO_INCREMENT PRIMARY KEY,
+    FullName VARCHAR(255) NOT NULL,
+    BirthYear INT,
+    DeathYear INT, -- Can be NULL if the person is alive
+    CountryID INT,
+    Bio TEXT,
+    WorkedForNASA BOOLEAN DEFAULT FALSE,
+    WorkedWithEinstein BOOLEAN DEFAULT FALSE,
+    FOREIGN KEY (CountryID) REFERENCES countries(CountryID)
+);
+
+-- Create Junction table for Scientists and Fields (Many-to-Many)
+This allows one scientist to have multiple fields (e.g., Physics and Chemistry)
+CREATE TABLE scientist_fields (
+    ScientistID INT,
+    FieldID INT,
+    PRIMARY KEY (ScientistID, FieldID),
+    FOREIGN KEY (ScientistID) REFERENCES scientists(ScientistID),
+    FOREIGN KEY (FieldID) REFERENCES fields(FieldID)
+);
+
+
+
+-- Create Rooms table (Types: Lecture room, Event room)
+CREATE TABLE rooms (
+    RoomID INT AUTO_INCREMENT PRIMARY KEY,
+    RoomName VARCHAR(100) NOT NULL,
+    RoomType ENUM('Lecture room', 'Event room') NOT NULL
+);
+
+-- Create Events table (Requirement: Each event needs a speaker)
+CREATE TABLE events (
+    EventID INT AUTO_INCREMENT PRIMARY KEY,
+    EventName VARCHAR(255) NOT NULL,
+    SpeakerName VARCHAR(255) NOT NULL,
+    RoomID INT,
+    RequiresTicket BOOLEAN DEFAULT FALSE,
+    FOREIGN KEY (RoomID) REFERENCES rooms(RoomID)
+);
+
+-- Create Event Topics junction (Requirement: Events can have multiple topics)
+CREATE TABLE event_topics (
+    EventID INT,
+    ScientistID INT,
+    PRIMARY KEY (EventID, ScientistID),
+    FOREIGN KEY (EventID) REFERENCES events(EventID),
+    FOREIGN KEY (ScientistID) REFERENCES scientists(ScientistID)
+);
+
+/* 
+
+2. DATA INSERTION (26 Scientists)
+
+Description: Populating the normalized tables with data 
+from the provided Excel and image sources.
+*/
+
+-- 1. Populate Countries (Unique list)
+INSERT IGNORE INTO countries (CountryName) VALUES 
+('Britain'), ('France'), ('Egypt'), ('Germany'), ('Italy'), 
+('Japan'), ('Poland'), ('Russia'), ('Serbia'), ('Sweden'), 
+('USA'), ('Iran');
+
+-- 2. Populate Fields (Unique list)
+INSERT IGNORE INTO fields (FieldName) VALUES 
+('Mathematics'), ('Computing'), ('Biology'), ('Physics'), ('Chemistry'), 
+('Engineer'), ('Astronomy'), ('Aerospace');
+
+-- 3.SCIENTISTS
+
+INSERT INTO scientists (FullName, BirthYear, DeathYear, CountryID, Bio, WorkedForNASA, WorkedWithEinstein) VALUES
+('Augusta Ada King (Lovelace)', 1815, 1852, 1, 'Accredited with the first published computer algorithm.', FALSE, FALSE),
+('Mary Cartwright', 1900, 1998, 1, 'Contributed to Chaos Theory and differential equations.', FALSE, FALSE),
+('Rosalind Franklin', 1920, 1958, 1, 'Refined X-ray crystallography; work vital to DNA model.', FALSE, FALSE),
+('Hertha Ayrton', 1854, 1923, 1, 'First woman member of the IEE; work on electric arcs.', FALSE, FALSE),
+('Dorothy Hodgkin', 1910, 1994, 1, 'Nobel Prize in Chemistry; structures of Vitamin B12 and Insulin.', FALSE, FALSE),
+('Hypatia Alexandria', 360, 415, 3, 'Mathematician and astronomer in the Greek Empire.', FALSE, FALSE),
+('Émilie du Châtelet', 1706, 1749, 2, 'French translation of Principia; conservation of energy.', FALSE, FALSE),
+('Marie-Sophie Germain', 1776, 1831, 2, 'Work on Number Theory; famous for work on Fermat''s Last Theorem.', FALSE, FALSE),
+('Irène Joliot-Curie', 1897, 1956, 2, 'Pioneered work into nuclear fission; won Nobel Prize in Chemistry.', FALSE, FALSE),
+('Yvonne Choquet-Bruhat', 1923, NULL, 2, 'Showed solutions to Yang-Mills, Higgs, and Spinor Field Equations.', FALSE, FALSE),
+('Emmy Noether', 1882, 1935, 4, 'Solved a problem with Einstein''s maths in the theory of relativity.', FALSE, TRUE),
+('Ida Noddack', 1896, 1978, 4, 'First to propose the idea of nuclear fission.', FALSE, FALSE),
+('Maria Goeppert Mayer', 1906, 1972, 4, 'Nobel Prize in Physics for nuclear shell structure.', FALSE, FALSE),
+('Maria Gaetana Agnesi', 1718, 1799, 5, 'Wrote the first book discussing both differential and integral calculus.', FALSE, FALSE),
+('Fumiko Yonezawa', 1938, 2019, 6, 'Theoretical physicist; President of the Physics Society of Japan.', FALSE, FALSE),
+('Marie Skłodowska Curie', 1867, 1934, 7, 'First person to win two Nobel Prizes; discovered Radium and Polonium.', FALSE, FALSE),
+('Julia Lermontova', 1846, 1919, 8, 'First Russian woman to receive a doctorate in Chemistry.', FALSE, FALSE),
+('Mileva Marić', 1875, 1948, 9, 'Physicist who collaborated with Albert Einstein during his "Miracle Year".', FALSE, TRUE),
+('Sophia Brahe', 1559, 1643, 10, 'Assisted in modern orbit predictions of planets and solar system.', FALSE, FALSE),
+('Maria Christina Bruhn', 1732, 1808, 10, 'Inventor of a special type of fire-safe cardboard for artillery.', FALSE, FALSE),
+('Grace Hopper', 1906, 1992, 11, 'Pioneer of computer programming; invented one of the first linkers.', FALSE, FALSE),
+('Stephanie Kwolek', 1923, 2014, 11, 'Chemist at DuPont who discovered the extremely strong fiber Kevlar.', FALSE, FALSE),
+('Katherine Johnson', 1918, 2020, 11, 'Calculated trajectories for Mercury and Apollo space missions.', TRUE, FALSE),
+('Mary Jackson', 1921, 1944, 11, 'NASA''s first Black female engineer; work on compressibility.', TRUE, FALSE),
+('Sofya Kovalevskaya', 1850, 1891, 8, 'First major Russian female mathematician; work on analysis.', FALSE, FALSE),
+('Maryam Mirzakhani', 1977, 2017, 12, 'First woman to be honored with the Fields Medal in Mathematics.', FALSE, FALSE);
+
+-- 4. Map Scientists to Fields (Many-to-Many examples)
+
+-- Linking Ada Lovelace (ID 1) to Mathematics (1) and Computing (2)
+INSERT INTO scientist_fields (ScientistID, FieldID) VALUES (1, 1), (1, 2);
+
+-- Linking Grace Hopper (ID 21) to Computing (2)
+INSERT INTO scientist_fields (ScientistID, FieldID) VALUES (21, 2);
+
+-- Linking Katherine Johnson (ID 23) to Mathematics (1) and Aerospace (8)
+INSERT INTO scientist_fields (ScientistID, FieldID) VALUES (23, 1), (23, 8);
+
+
+/* 
+3. BOOKING SYSTEM DATA & ASSESSMENT QUERIES
+*/
+
+-- 1. Insert Rooms (Requirement: At least 1 Lecture and 1 Event room)
+INSERT INTO rooms (RoomName, RoomType) VALUES 
+('The Lovelace Suite', 'Lecture room'),
+('STEM Grand Hall', 'Event room');
+
+-- 2. Insert an Event (Requirement: 1 speaker, 1+ topics, 1 room)
+INSERT INTO events (EventName, SpeakerName, RoomID, RequiresTicket) VALUES 
+('NASA’s Hidden Figures: A Tribute', 'Dr. Margot Shetterly', 1, TRUE);
+
+-- 3. Assign Topics to the Event (Requirement: 1 or more historical figures)
+-- Mapping to Katherine Johnson (ID 23) and Mary Jackson (ID 24)
+INSERT INTO event_topics (EventID, ScientistID) VALUES (1, 23), (1, 24);
+
+
+
+-- SOLUTIONS TO THE 10 QUERIES
+
+-- Q1. List all historical figures that were born in France
+SELECT FullName FROM scientists s 
+JOIN countries c ON s.CountryID = c.CountryID 
+WHERE c.CountryName = 'France';
+
+-- Q2. List all historical figures that contributed to Computing
+SELECT s.FullName FROM scientists s 
+JOIN scientist_fields sf ON s.ScientistID = sf.ScientistID 
+JOIN fields f ON sf.FieldID = f.FieldID 
+WHERE f.FieldName = 'Computing';
+
+-- Q3. List all historical figures that contributed to more than 1 field
+SELECT s.FullName FROM scientists s 
+JOIN scientist_fields sf ON s.ScientistID = sf.ScientistID 
+GROUP BY s.ScientistID 
+HAVING COUNT(sf.FieldID) > 1;
+
+-- Q4. Mary Jackson’s death is incorrectly listed. Update this date to 2005
+UPDATE scientists SET DeathYear = 2005 WHERE FullName = 'Mary Jackson';
+
+-- Q5. List all historical figures who died before they were 40
+SELECT FullName, (DeathYear - BirthYear) AS AgeAtDeath FROM scientists 
+WHERE (DeathYear - BirthYear) < 40;
+
+-- Q6. Which countries have the most historical figures listed
+SELECT c.CountryName, COUNT(s.ScientistID) AS TotalCount 
+FROM countries c 
+JOIN scientists s ON c.CountryID = s.CountryID 
+GROUP BY c.CountryName 
+ORDER BY TotalCount DESC;
+
+-- Q7. Are any historical figures still alive? If so who
+-- (Based on data where DeathYear is NULL)
+SELECT FullName FROM scientists WHERE DeathYear IS NULL;
+
+-- Q8. Which historical figures worked for NASA
+SELECT FullName FROM scientists WHERE WorkedForNASA = TRUE;
+
+
+-- Q9. Which historical figures worked with Einstein?
+SELECT FullName FROM scientists WHERE WorkedWithEinstein = TRUE;
+
+-- Q10. Which countries have the most fields of research contributions
+SELECT c.CountryName, COUNT(DISTINCT sf.FieldID) AS UniqueFields 
+FROM countries c 
+JOIN scientists s ON c.CountryID = s.CountryID 
+JOIN scientist_fields sf ON s.ScientistID = sf.ScientistID
+GROUP BY c.CountryName 
+ORDER BY UniqueFields DESC;
+
+
+MONGO DB SCRIPT/QUERIES
+
+SCIENTISTS
+
+[
+  {
+    "scientist_name": "Augusta Ada King (Lovelace)",
+    "country_of_birth": "britain",
+    "birth_year": 1815,
+    "death_year": 1852,
+    "description": "Accredited with the first published computer algorithm.",
+    "area": ["mathematics", "computing"]
+  },
+  {
+    "scientist_name": "Mary Cartwright",
+    "country_of_birth": "britain",
+    "birth_year": 1900,
+    "death_year": 1998,
+    "description": "Contributed to Chaos Theory and differential equations.",
+    "area": ["mathematics"]
+  },
+  {
+    "scientist_name": "Rosalind Franklin",
+    "country_of_birth": "britain",
+    "birth_year": 1920,
+    "death_year": 1958,
+    "description": "Refined X-ray crystallography; work vital to DNA model.",
+    "area": ["biology", "physics"]
+  },
+  {
+    "scientist_name": "Hertha Ayrton",
+    "country_of_birth": "britain",
+    "birth_year": 1854,
+    "death_year": 1923,
+    "description": "First woman member of the IEE; work on electric arcs.",
+    "area": ["engineer", "mathematician", "physicist"]
+  },
+  {
+    "scientist_name": "Dorothy Hodgkin",
+    "country_of_birth": "britain",
+    "birth_year": 1910,
+    "death_year": 1994,
+    "description": "Nobel Prize in Chemistry; structures of Vitamin B12 and Insulin.",
+    "area": ["biology", "chemistry"]
+  },
+  {
+    "scientist_name": "Hypatia Alexandria",
+    "country_of_birth": "egypt",
+    "birth_year": 360,
+    "death_year": 415,
+    "description": "Mathematician and astronomer in the Greek Empire.",
+    "area": ["mathematics", "astronomy"]
+  },
+  {
+    "scientist_name": "Émilie du Châtelet",
+    "country_of_birth": "france",
+    "birth_year": 1706,
+    "death_year": 1749,
+    "description": "French translation of Principia; conservation of energy.",
+    "area": ["mathematics", "physics"]
+  },
+  {
+    "scientist_name": "Marie-Sophie Germain",
+    "country_of_birth": "france",
+    "birth_year": 1776,
+    "death_year": 1831,
+    "description": "Work on Number Theory; mentored by Legendre.",
+    "area": ["mathematics", "physics"]
+  },
+  {
+    "scientist_name": "Irène Joliot-Curie",
+    "country_of_birth": "france",
+    "birth_year": 1897,
+    "death_year": 1956,
+    "description": "Pioneered work into nuclear fission; first French nuclear reactor.",
+    "area": ["chemistry", "physics"]
+  },
+  {
+    "scientist_name": "Yvonne Choquet-Bruhat",
+    "country_of_birth": "france",
+    "birth_year": 1923,
+    "death_year": null,
+    "description": "Field equations in 3+1 Dimensions; pioneered supergravity.",
+    "area": ["mathematics", "physics"]
+  },
+  {
+    "scientist_name": "Emmy Noether",
+    "country_of_birth": "germany",
+    "birth_year": 1882,
+    "death_year": 1935,
+    "description": "Solved problems with Einsteins maths in theory of relativity.",
+    "area": ["mathematics", "physics"]
+  },
+  {
+    "scientist_name": "Ida Noddack",
+    "country_of_birth": "germany",
+    "birth_year": 1896,
+    "death_year": 1978,
+    "description": "Proposed idea of nuclear fission by refuting chemical proofs.",
+    "area": ["chemistry", "physics"]
+  },
+  {
+    "scientist_name": "Maria Goeppert Mayer",
+    "country_of_birth": "germany",
+    "birth_year": 1906,
+    "death_year": 1972,
+    "description": "Nobel Prize in Physics for structure of nuclear shells.",
+    "area": ["physics"]
+  },
+  {
+    "scientist_name": "Maria Gaetana Agnesi",
+    "country_of_birth": "italy",
+    "birth_year": 1718,
+    "death_year": 1799,
+    "description": "Mathematics professor at a university in 1750.",
+    "area": ["mathematics"]
+  },
+  {
+    "scientist_name": "Fumiko Yonezawa",
+    "country_of_birth": "japan",
+    "birth_year": 1938,
+    "death_year": 2019,
+    "description": "President of the Physics Society of Japan.",
+    "area": ["physics", "computing"]
+  },
+  {
+    "scientist_name": "Marie Skłodowska Curie",
+    "country_of_birth": "poland",
+    "birth_year": 1867,
+    "death_year": 1934,
+    "description": "Theory of Radioactivity; discovered Radium and Polonium.",
+    "area": ["physics", "chemistry"]
+  },
+  {
+    "scientist_name": "Julia Lermontova",
+    "country_of_birth": "russia",
+    "birth_year": 1846,
+    "death_year": 1919,
+    "description": "First Russian woman to receive doctorate in Chemistry.",
+    "area": ["chemistry"]
+  },
+  {
+    "scientist_name": "Mileva Marić",
+    "country_of_birth": "serbia",
+    "birth_year": 1875,
+    "death_year": 1948,
+    "description": "Collaborated with Einstein during his Miracle Year.",
+    "area": ["mathematics", "physics"]
+  },
+  {
+    "scientist_name": "Sophia Brahe",
+    "country_of_birth": "sweden",
+    "birth_year": 1559,
+    "death_year": 1643,
+    "description": "Aided brother in modern orbit predictions of planets.",
+    "area": ["astronomy", "chemistry", "medical"]
+  },
+  {
+    "scientist_name": "Maria Christina Bruhn",
+    "country_of_birth": "sweden",
+    "birth_year": 1732,
+    "death_year": 1808,
+    "description": "Inventions in fire-safe cardboard for artillery.",
+    "area": ["astronomy"]
+  },
+  {
+    "scientist_name": "Grace Hopper",
+    "country_of_birth": "usa",
+    "birth_year": 1906,
+    "death_year": 1992,
+    "description": "COBOL; invented one of the first linkers.",
+    "area": ["computing"]
+  },
+  {
+    "scientist_name": "Stephanie Kwolek",
+    "country_of_birth": "usa",
+    "birth_year": 1923,
+    "death_year": 2014,
+    "description": "Inventor of Kevlar; Lavoisier Medalist.",
+    "area": ["chemistry"]
+  },
+  {
+    "scientist_name": "Katherine Johnson",
+    "country_of_birth": "usa",
+    "birth_year": 1918,
+    "death_year": 2020,
+    "description": "NASA mathematician for Apollo Lunar Module.",
+    "area": ["mathematics"]
+  },
+  {
+    "scientist_name": "Mary Jackson",
+    "country_of_birth": "usa",
+    "birth_year": 1921,
+    "death_year": 2005,
+    "description": "NASA engineer; work on compressibility.",
+    "area": ["mathematics"]
+  },
+  {
+    "scientist_name": "Sofya Kovalevskaya",
+    "country_of_birth": "russia",
+    "birth_year": 1850,
+    "death_year": 1891,
+    "description": "Cauchy-Kovalevskaya theorem for partial differential equations.",
+    "area": ["mathematics"]
+  },
+  {
+    "scientist_name": "Maryam Mirzakhani",
+    "country_of_birth": "iran",
+    "birth_year": 1977,
+    "death_year": 2017,
+    "description": "First Iranian woman to receive Fields Medal.",
+    "area": ["mathematics"]
+  }
+]
+
+EVENTS
+
+{
+  "event_name": "NASA’s Hidden Figures: A Tribute",
+  "speaker": "Dr. Margot Shetterly",
+  "room": {
+    "name": "The Lovelace Suite",
+    "type": "Lecture room"
+  },
+  "requires_ticket": true,
+  "topics": [
+    {
+      "name": "Katherine Johnson",
+      "area": "mathematics"
+    },
+    {
+      "name": "Mary Jackson",
+      "area": "mathematics"
+    }
+  ]
+}
+
+BOOKINGS
+
+[
+  {
+    "event_name": "NASA’s Hidden Figures: A Tribute",
+    "speaker": "Dr. Margot Shetterly",
+    "room": {
+      "room_name": "The Lovelace Suite",
+      "type": "Lecture room"
+    },
+    "requires_ticket": true,
+    "date": "2026-06-15",
+    "historical_figures": [
+      {
+        "name": "Katherine Johnson",
+        "contribution": "Apollo Lunar Module trajectories"
+      },
+      {
+        "name": "Mary Jackson",
+        "contribution": "NASA engineer, compressibility research"
+      }
+    ]
+  },
+  {
+    "event_name": "The Future of Computing",
+    "speaker": "Prof. Elizabeth Adams",
+    "room": {
+      "room_name": "STEM Grand Hall",
+      "type": "Event room"
+    },
+    "requires_ticket": false,
+    "date": "2026-07-10",
+    "historical_figures": [
+      {
+        "name": "Augusta Ada King (Lovelace)",
+        "contribution": "First computer algorithm"
+      },
+      {
+        "name": "Grace Hopper",
+        "contribution": "COBOL and linkers"
+      }
+    ]
+  }
+]
+
+QUERIES
+
+// Q1. List all historical figures that were born in France
+db.scientists.find({ "country_of_birth": "france" }, { "scientist_name": 1, "_id": 0 });
+
+// Q2. List all historical figures that contributed to Computing
+db.scientists.find({ "area": "computing" }, { "scientist_name": 1, "_id": 0 });
+
+// Q3. List all historical figures that contributed to more than 1 field
+db.scientists.find({ $expr: { $gt: [{ $size: "$area" }, 1] } }, { "scientist_name": 1, "_id": 0 });
+
+// Q4. Mary Jackson’s death is incorrectly listed. Update this date to 2005
+db.scientists.updateOne({ "scientist_name": "Mary Jackson" }, { $set: { "death_year": 2005 } });
+
+// Q5. List all historical figures who died before they were 40
+db.scientists.aggregate([
+  { $project: { "scientist_name": 1, "age": { $subtract: ["$death_year", "$birth_year"] } } },
+  { $match: { "age": { $lt: 40 } } }
+]);
+
+// Q6. Which countries have the most historical figures listed
+db.scientists.aggregate([
+  { $group: { _id: "$country_of_birth", totalCount: { $sum: 1 } } },
+  { $sort: { totalCount: -1 } }
+]);
+
+// Q7. Are any historical figures still alive?
+db.scientists.find({ "death_year": null }, { "scientist_name": 1, "_id": 0 });
+
+// Q8. Which historical figures worked for NASA
+// Note: We use the description or metadata flags if added to the document
+db.scientists.find({ "description": { $regex: /NASA/i } }, { "scientist_name": 1, "_id": 0 });
+
+// Q9. Which historical figures worked with Einstein?
+db.scientists.find({ "description": { $regex: /Einstein/i } }, { "scientist_name": 1, "_id": 0 });
+
+// Q10. Which countries have the most fields of research contributions
+db.scientists.aggregate([
+  { $unwind: "$area" },
+  { $group: { _id: "$country_of_birth", uniqueFields: { $addToSet: "$area" } } },
+  { $project: { _id: 1, fieldCount: { $size: "$uniqueFields" } } },
+  { $sort: { fieldCount: -1 } }
+]);
